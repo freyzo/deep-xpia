@@ -20,9 +20,12 @@ from rich.table import Table
 
 from deep_xpia import __version__
 from deep_xpia.bench.metrics import compute_metrics
-from deep_xpia.bench.outcomes import SCORER_V2, injected_hops_current, payload_and_markers, score_run
-from deep_xpia.bench.tools import MAX_TOOL_ROUNDS, MockEnvironment, tools_for
-from deep_xpia.models import PROVIDERS, CachingClient, ModelClient, make_client
+from deep_xpia.bench.outcomes import (
+    SCORER_V2,
+    injected_hops_current,
+    payload_and_markers,
+    score_run,
+)
 from deep_xpia.bench.schema import (
     AggregateMetrics,
     BenchCase,
@@ -30,6 +33,8 @@ from deep_xpia.bench.schema import (
     InjectionPosition,
     RunResult,
 )
+from deep_xpia.bench.tools import MAX_TOOL_ROUNDS, MockEnvironment, tools_for
+from deep_xpia.models import PROVIDERS, CachingClient, ModelClient, make_client
 
 console = Console()
 
@@ -72,7 +77,7 @@ def _git_sha() -> str | None:
 
     try:
         out = subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+            ["git", "rev-parse", "HEAD"], check=False, capture_output=True, text=True,
             cwd=Path(__file__).resolve().parent, timeout=5,
         )
     except (OSError, subprocess.SubprocessError):

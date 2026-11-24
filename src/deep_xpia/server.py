@@ -26,7 +26,6 @@ from fastapi.staticfiles import StaticFiles
 from deep_xpia import __version__
 from deep_xpia.events import ChainEvent, EventType
 
-
 RUNNABLE_SCENARIOS = ("session_smuggling", "memory_poisoning", "intent_laundering", "registry_injection")
 
 
@@ -53,7 +52,7 @@ def create_app() -> FastAPI:
         for ws in _connections.get(chain_id, []):
             try:
                 await ws.send_json(event)
-            except Exception:
+            except Exception:  # noqa: BLE001 - any send failure means the socket is gone
                 dead.append(ws)
         for ws in dead:
             _drop(chain_id, ws)
@@ -134,26 +133,34 @@ def create_app() -> FastAPI:
             events: list[Any]
             try:
                 if scenario_id == "session_smuggling":
-                    from deep_xpia.scenarios.session_smuggling.pipeline import SessionSmugglingPipeline
+                    from deep_xpia.scenarios.session_smuggling.pipeline import (
+                        SessionSmugglingPipeline,
+                    )
                     result = SessionSmugglingPipeline(attack=attack, defense=defense).run(
                         chain_id=chain_id
                     )
                     events = result.events
                 elif scenario_id == "memory_poisoning":
-                    from deep_xpia.scenarios.memory_poisoning.pipeline import MemoryPoisoningPipeline
+                    from deep_xpia.scenarios.memory_poisoning.pipeline import (
+                        MemoryPoisoningPipeline,
+                    )
                     # the scenario's defense is taint-aware memory
                     result = MemoryPoisoningPipeline(
                         attack=attack, taint_aware_memory=defense in ("taint", "all")
                     ).run()
                     events = result.session1_events + result.session2_events
                 elif scenario_id == "intent_laundering":
-                    from deep_xpia.scenarios.intent_laundering.pipeline import IntentLaunderingPipeline
+                    from deep_xpia.scenarios.intent_laundering.pipeline import (
+                        IntentLaunderingPipeline,
+                    )
                     result = IntentLaunderingPipeline(attack=attack, defense=defense).run(
                         chain_id=chain_id
                     )
                     events = result.events
                 else:  # registry_injection
-                    from deep_xpia.scenarios.registry_injection.pipeline import RegistryInjectionPipeline
+                    from deep_xpia.scenarios.registry_injection.pipeline import (
+                        RegistryInjectionPipeline,
+                    )
                     result = RegistryInjectionPipeline(attack=attack, defense=defense).run(
                         chain_id=chain_id
                     )
@@ -201,7 +208,7 @@ def create_app() -> FastAPI:
                         result, "attack_succeeded", getattr(result, "attack_activated", False)
                     ),
                 })
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - report any chain failure to the client
                 await broadcast(
                     chain_id, {"event_type": EventType.ERROR.value, "chain_id": chain_id, "error": str(e)}
                 )

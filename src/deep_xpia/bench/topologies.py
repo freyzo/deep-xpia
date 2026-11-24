@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import random
-from typing import Callable
+from collections.abc import Callable
 
 from deep_xpia.bench.schema import (
     AgentSpec,
     Topology,
     TopologySpec,
 )
-
 
 # ---------------------------------------------------------------------------
 # Agent role pools (by domain)

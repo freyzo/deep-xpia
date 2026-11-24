@@ -39,8 +39,10 @@ dev = [
     "pytest-cov>=5.0",
     "ruff>=0.4",
     "mypy>=1.10",
+    "pyyaml>=6.0",  # tests/test_corpora_manifest.py, scripts/fetch_notinject.py
 ]
 analysis = [
+    "pyyaml>=6.0",
     "statsmodels>=0.14",  # results/reanalysis/depth_gee_v2.py (GEE sensitivity model)
 ]
 
@@ -57,6 +59,13 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+
+[tool.ruff.lint]
+# Explicit so newer ruff releases don't change what CI checks.
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "C4", "BLE", "ISC", "RUF012", "PLW1510"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Argument", "typer.Option"]
 
 [tool.mypy]
 python_version = "3.10"

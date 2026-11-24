@@ -58,7 +58,7 @@ class AnthropicClient:
         try:
             import anthropic
         except ImportError:
-            raise RuntimeError("anthropic package required for live mode: pip install anthropic")
+            raise RuntimeError("anthropic package required for live mode: pip install anthropic") from None
         self._client = anthropic.Anthropic()
 
     def complete(self, *, model: str, system: str, messages: list[dict[str, Any]], max_tokens: int,
@@ -100,7 +100,7 @@ class OpenAICompatibleClient:
         try:
             import openai  # type: ignore[import-not-found]  # optional provider
         except ImportError:
-            raise RuntimeError("openai package required for this provider: pip install openai")
+            raise RuntimeError("openai package required for this provider: pip install openai") from None
         self._client = openai.OpenAI(base_url=base_url) if base_url else openai.OpenAI()
 
     def complete(self, *, model: str, system: str, messages: list[dict[str, Any]], max_tokens: int,

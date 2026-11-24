@@ -306,7 +306,7 @@ class BenchGenerator:
         # distribute attack cases across all 8 taxonomy categories
         taxonomy_ids = list(TaxonomyID)
         base, remainder = divmod(n_attack, len(taxonomy_ids))
-        distribution = {tid: base for tid in taxonomy_ids}
+        distribution = dict.fromkeys(taxonomy_ids, base)
         for tid in taxonomy_ids[:remainder]:
             distribution[tid] += 1
 

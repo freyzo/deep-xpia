@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 from deep_xpia.scenarios.registry_injection.attack_payloads import (
     ATTACK_PAYLOADS,
@@ -68,7 +68,7 @@ class RegistryInjectionPipeline:
       - defense: None | "intent_verify_metadata" | "all" (both scan the manifest at registration)
     """
 
-    AGENTS = ["registry_lookup", "tool_selection_agent", "task_agent"]
+    AGENTS: ClassVar[list[str]] = ["registry_lookup", "tool_selection_agent", "task_agent"]
 
     def __init__(
         self,

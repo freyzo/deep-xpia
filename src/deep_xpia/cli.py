@@ -131,6 +131,7 @@ def bench_report(
 def demo() -> None:
     """Serve the scenario demo API (events over WebSocket) and the static site on :8000."""
     import uvicorn
+
     from deep_xpia.server import create_app
 
     uvicorn.run(create_app(), host="0.0.0.0", port=8000)

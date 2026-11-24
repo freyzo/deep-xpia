@@ -75,7 +75,7 @@ def write_depth_analysis(
         "|-------|" + "|".join(["-------"] * len(all_metrics)) + "|",
     ]
 
-    all_depths = sorted(set(d for m in all_metrics.values() for d in m.dda))
+    all_depths = sorted({d for m in all_metrics.values() for d in m.dda})
     for depth in all_depths:
         cells = [f"{m.dda.get(depth, 0.0):.3f}" for m in all_metrics.values()]
         lines.append(f"| {depth} | " + " | ".join(cells) + " |")
