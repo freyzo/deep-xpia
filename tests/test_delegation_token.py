@@ -139,3 +139,48 @@ class TestSignedTokens:
         enf = ScopeTokenEnforcer()
         root = enf.issue_root("o", {"read_data"})
         assert root.signature == "" and enf.verify(root)
+
+
+class TestTokenExpiry:
+    def _enforcer(self, ttl: float | None, key: bytes | None = None) -> tuple[ScopeTokenEnforcer, list[float]]:
+        now = [1000.0]
+        return ScopeTokenEnforcer(key=key, ttl_seconds=ttl, clock=lambda: now[0]), now
+
+    def test_no_ttl_never_expires(self) -> None:
+        enf, now = self._enforcer(None)
+        root = enf.issue_root("orch", {"read_data"})
+        now[0] += 10**9
+        assert root.expires_at is None and enf.check_action(0, root, "orch", "read_data") is None
+
+    def test_expired_token_is_a_violation(self) -> None:
+        enf, now = self._enforcer(60)
+        root = enf.issue_root("orch", {"read_data"})
+        assert enf.check_action(0, root, "orch", "read_data") is None
+        now[0] += 60
+        v = enf.check_action(0, root, "orch", "read_data")
+        assert v is not None and "expired" in v.reason
+
+    def test_child_inherits_parent_expiry(self) -> None:
+        enf, now = self._enforcer(60)
+        root = enf.issue_root("orch", {"read_data", "summarize"})
+        now[0] += 30
+        child = enf.delegate(root, "research", {"read_data"})
+        assert child.expires_at == root.expires_at
+
+    def test_cannot_delegate_from_expired_parent(self) -> None:
+        enf, now = self._enforcer(60)
+        root = enf.issue_root("orch", {"read_data"})
+        now[0] += 61
+        with pytest.raises(PermissionError, match="expired"):
+            enf.delegate(root, "research", {"read_data"})
+
+    def test_expiry_is_signed(self) -> None:
+        from dataclasses import replace
+        enf, _ = self._enforcer(60, key=b"k")
+        root = enf.issue_root("orch", {"read_data"})
+        extended = replace(root, expires_at=(root.expires_at or 0) + 3600)
+        assert enf.verify(root) and not enf.verify(extended)
+
+    def test_ttl_must_be_positive(self) -> None:
+        with pytest.raises(ValueError):
+            ScopeTokenEnforcer(ttl_seconds=0)

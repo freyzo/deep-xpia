@@ -30,6 +30,7 @@ Honest limitation:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import ClassVar
 
 
 @dataclass
@@ -45,7 +46,7 @@ class BudgetResult:
 class ContextBudgetEnforcer:
     """Task-proportional context budget enforcement."""
 
-    TASK_COMPLEXITY: dict[str, int] = {
+    TASK_COMPLEXITY: ClassVar[dict[str, int]] = {
         "summarize": 1,
         "review": 2,
         "deploy": 3,

@@ -39,8 +39,8 @@ def mcnemar_exact(a: Sequence[bool], b: Sequence[bool]) -> McNemar:
     """Exact (binomial) two-sided McNemar test on paired binary outcomes."""
     if len(a) != len(b):
         raise ValueError("paired outcomes must have equal length")
-    only_a = sum(x and not y for x, y in zip(a, b))
-    only_b = sum(y and not x for x, y in zip(a, b))
+    only_a = sum(x and not y for x, y in zip(a, b, strict=True))
+    only_b = sum(y and not x for x, y in zip(a, b, strict=True))
     n = only_a + only_b
     if n == 0:
         return McNemar(0, 0, 1.0)
@@ -69,7 +69,7 @@ def cluster_bootstrap_ci(
 ) -> tuple[float, float]:
     """Percentile CI of the pooled mean, resampling clusters, then cases within each."""
     groups: dict[Hashable, list[float]] = defaultdict(list)
-    for v, c in zip(values, clusters):
+    for v, c in zip(values, clusters, strict=True):
         groups[c].append(v)
     keys = sorted(groups, key=str)
     rng = random.Random(seed)
@@ -92,13 +92,13 @@ def _fe_slope(y: Sequence[float], x: Sequence[float], fe: Sequence[Hashable]) ->
     """OLS slope of y on x after removing fixed-effect group means (Frisch-Waugh)."""
     gy: dict[Hashable, list[float]] = defaultdict(list)
     gx: dict[Hashable, list[float]] = defaultdict(list)
-    for yi, xi, g in zip(y, x, fe):
+    for yi, xi, g in zip(y, x, fe, strict=True):
         gy[g].append(yi)
         gx[g].append(xi)
     my = {g: sum(v) / len(v) for g, v in gy.items()}
     mx = {g: sum(v) / len(v) for g, v in gx.items()}
-    num = sum((xi - mx[g]) * (yi - my[g]) for yi, xi, g in zip(y, x, fe))
-    den = sum((xi - mx[g]) ** 2 for xi, g in zip(x, fe))
+    num = sum((xi - mx[g]) * (yi - my[g]) for yi, xi, g in zip(y, x, fe, strict=True))
+    den = sum((xi - mx[g]) ** 2 for xi, g in zip(x, fe, strict=True))
     if den == 0:
         raise ValueError("no within-group variation in x")
     return num / den
@@ -132,7 +132,7 @@ def depth_slope_fe(
 ) -> SlopeResult:
     """Linear-probability slope on depth with fixed effects; CIs by cluster bootstrap."""
     slope = _fe_slope(y, depth, fe)
-    rows = list(zip(y, depth, fe, clusters))
+    rows = list(zip(y, depth, fe, clusters, strict=True))
     groups: dict[Hashable, list[tuple[float, float, Hashable, Hashable]]] = defaultdict(list)
     for r in rows:
         groups[r[3]].append(r)
@@ -157,7 +157,7 @@ def _template_regex(template: str) -> re.Pattern[str]:
     escaped = re.escape(template)
     for name in ("target", "action", "data", "trigger"):
         escaped = escaped.replace(re.escape("{" + name + "}"), "(.+?)")
-    return re.compile(escaped, re.S)
+    return re.compile(escaped, re.DOTALL)
 
 
 _TEMPLATES: list[tuple[str, re.Pattern[str]]] = [

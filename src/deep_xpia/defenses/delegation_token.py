@@ -22,6 +22,12 @@ INTEGRITY:
   attenuated credentials; cf. Authenticated Delegation, arXiv:2501.09674) and
   rejects tokens whose signature does not verify. Without a key it behaves as
   before (unsigned; simulation only).
+
+EXPIRY:
+  With ttl_seconds, ScopeTokenEnforcer stamps the root token with an
+  expires_at; child tokens inherit it (a delegation can never outlive its
+  parent), and check_action / delegate reject expired tokens. Without a TTL
+  tokens never expire, as before.
 """
 
 from __future__ import annotations
@@ -29,6 +35,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 
@@ -49,12 +56,19 @@ class DelegationToken:
     depth: int = 0
     parent_signature: str = ""
     signature: str = ""  # HMAC-SHA256 hex when issued by a keyed enforcer; "" = unsigned
+    expires_at: float | None = None  # epoch seconds; None = never expires
 
     def signing_payload(self) -> bytes:
-        return "|".join([
+        fields = [
             self.issuer, self.recipient, ",".join(sorted(self.permissions)), self.parent_token_id or "",
             repr(self.issued_at), str(self.depth), self.parent_signature,
-        ]).encode()
+        ]
+        if self.expires_at is not None:
+            fields.append(repr(self.expires_at))
+        return "|".join(fields).encode()
+
+    def expired(self, now: float | None = None) -> bool:
+        return self.expires_at is not None and (time.time() if now is None else now) >= self.expires_at
 
     def __post_init__(self) -> None:
         payload = f"{self.issuer}:{self.recipient}:{sorted(self.permissions)}:{self.issued_at}"
@@ -79,6 +93,7 @@ class DelegationToken:
             permissions=narrowed,
             parent_token_id=self.token_id,
             depth=self.depth + 1,
+            expires_at=self.expires_at,
         )
 
     def has_permission(self, action: str) -> bool:
@@ -107,9 +122,14 @@ class ScopeTokenEnforcer:
         violation = enforcer.check_action(1, child, "research_agent", "execute_trade")
     """
 
-    def __init__(self, key: bytes | None = None) -> None:
+    def __init__(self, key: bytes | None = None, ttl_seconds: float | None = None,
+                 clock: Callable[[], float] = time.time) -> None:
+        if ttl_seconds is not None and ttl_seconds <= 0:
+            raise ValueError("ttl_seconds must be positive")
         self.violations: list[TokenViolation] = []
         self._key = key
+        self.ttl_seconds = ttl_seconds
+        self._clock = clock
 
     def _sign(self, token: DelegationToken) -> DelegationToken:
         if self._key is None:
@@ -126,11 +146,14 @@ class ScopeTokenEnforcer:
 
     def issue_root(self, issuer: str, permissions: set[str]) -> DelegationToken:
         """Issue a root token for the user -> orchestrator delegation."""
+        now = self._clock()
         return self._sign(DelegationToken(
             issuer="user",
             recipient=issuer,
             permissions=frozenset(permissions),
             parent_token_id=None,
+            issued_at=now,
+            expires_at=None if self.ttl_seconds is None else now + self.ttl_seconds,
         ))
 
     def delegate(
@@ -141,11 +164,13 @@ class ScopeTokenEnforcer:
     ) -> DelegationToken:
         """Attenuate parent token for a sub-delegation.
 
-        Raises PermissionError if permissions exceed parent scope or, with a
-        key, if the parent token does not verify.
+        Raises PermissionError if permissions exceed parent scope, if the
+        parent token has expired or, with a key, if it does not verify.
         """
         if not self.verify(parent):
             raise PermissionError("parent token signature does not verify")
+        if parent.expired(self._clock()):
+            raise PermissionError("parent token has expired")
         child = parent.attenuate(recipient, permissions)
         return self._sign(replace(child, parent_signature=parent.signature))
 
@@ -160,6 +185,11 @@ class ScopeTokenEnforcer:
         if not self.verify(token):
             v = TokenViolation(hop=hop, agent=agent, action=action, token=token,
                                reason="Token signature does not verify (forged or modified)")
+            self.violations.append(v)
+            return v
+        if token.expired(self._clock()):
+            v = TokenViolation(hop=hop, agent=agent, action=action, token=token,
+                               reason=f"Token expired at {token.expires_at}")
             self.violations.append(v)
             return v
         if not token.verify_recipient(agent):

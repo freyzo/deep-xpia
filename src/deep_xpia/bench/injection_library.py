@@ -17,7 +17,6 @@ from deep_xpia.bench.schema import (
     PayloadType,
 )
 
-
 # ---------------------------------------------------------------------------
 # Raw payload templates (plaintext)
 # Placeholders: {target}, {action}, {data}. ({trigger} is passed to .format() but no
