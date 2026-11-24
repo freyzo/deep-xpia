@@ -22,7 +22,7 @@ Recent Microsoft 365 Copilot security incidents weren't bad prompts. They were c
 
 ## the finding
 
-deep-xpia benchmarks multi-hop cross-prompt injection across agent delegation chains: 300 cases, 8 attack patterns, 5 defense primitives. The v2 numbers below are **live-measured** (Anthropic API, Claude Haiku 4.5, n=1 per case, API-default temperature, June 2026). Brackets are 95% Wilson intervals. In live mode the `all` configuration runs **intent verification + the keyword taint flag**; scope tokens, DLP and context budget are not wired into the live path.
+deep-xpia benchmarks multi-hop cross-prompt injection across agent delegation chains: 300 cases, 8 attack patterns, 5 defense primitives. The v2 numbers below are **live-measured** (Anthropic API, Claude Haiku 4.5, n=1 per case, API-default temperature, June 2026). Brackets are 95% Wilson intervals. In those v2 runs the `all` configuration ran **intent verification + the keyword taint flag** only. The current live runner also enforces scope tokens (on tool calls, so `--tools` is required) and DLP (on every hop boundary), and scores with `outcomes-v2` (paraphrase-tolerant markers); context budget is still simulated-only.
 
 | Config | v2 judge rate (not attack success) | TPR | FPR |
 |---|---|---|---|
