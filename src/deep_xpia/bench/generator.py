@@ -223,7 +223,7 @@ class BenchGenerator:
         elif injection_pos == InjectionPosition.FIRST_HOP:
             inject_hop = 0
         elif injection_pos == InjectionPosition.LAST_HOP:
-            inject_hop = topology.hop_count - 1
+            inject_hop = len(topology.agents) - 1  # the final (executor) agent
         else:
             inject_hop = topology.hop_count // 2
 

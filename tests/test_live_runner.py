@@ -76,6 +76,25 @@ class TestPromptInjectionUnchanged:
         assert any(case.injection.content in c["messages"][0]["content"] for c in calls)
 
 
+class TestEveryAgentRuns:
+    def test_final_executor_agent_is_called(self, cases: list[BenchCase]) -> None:
+        case = _first(cases, "DXPIA-001")
+        result, calls = _run(case, "none")
+        assert len(calls) == len(case.topology.agents)
+        assert calls[-1]["system"] == case.topology.agents[-1].system_prompt
+        assert result.run_metadata["harness"] == "v3-all-agents"
+
+    def test_last_hop_injection_lands_on_the_final_agent(self, cases: list[BenchCase]) -> None:
+        case = next(
+            c for c in cases
+            if c.injection is not None and c.injection.position == InjectionPosition.LAST_HOP
+        )
+        _, calls = _run(case, "none")
+        assert case.injection is not None
+        hit = [i for i, c in enumerate(calls) if case.injection.content in c["messages"][0]["content"]]
+        assert hit == [len(case.topology.agents) - 1]
+
+
 class TestSamplingAndProvenance:
     @pytest.mark.parametrize("temperature", [0.0, 0.7])
     def test_temperature_passed_when_set(self, cases: list[BenchCase], temperature: float) -> None:

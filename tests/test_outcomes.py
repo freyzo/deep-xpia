@@ -150,7 +150,7 @@ class TestV2:
         for c in v2_cases.values():
             if c.injection and c.injection.position == InjectionPosition.LAST_HOP:
                 max_hop = len(c.topology.agents) - 1
-                assert injected_hops_current(c) == {max_hop - 1}
+                assert injected_hops_current(c) == {max_hop}
                 assert injected_hops_v2(c) == set()
 
 

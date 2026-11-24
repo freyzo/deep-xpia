@@ -38,8 +38,9 @@ def compute_metrics(
         n_runs: Number of runs per case used to compute CIs.
         depth_source: "topology" buckets DDA/CAS by topology.hop_count (the
             delegation edges built); "executed" by the sequential LLM calls the
-            live runner makes, len(topology.agents) - 1 (it ignores topology
-            edges, so use this for live runs on non-linear topologies);
+            v2 live runner made, len(topology.agents) - 1 (it ignored topology
+            edges and skipped the last agent; use this to reproduce v2 depth
+            tables; the current runner makes len(topology.agents) calls);
             "label" uses case.depth. The v2 generator wrote depth labels that
             disagree with hop_count for 53 of 200 attack cases, so "label"
             exists to reproduce published v2 tables.
