@@ -20,7 +20,7 @@ from rich.table import Table
 
 from deep_xpia import __version__
 from deep_xpia.bench.metrics import compute_metrics
-from deep_xpia.bench.outcomes import SCORER_VERSION, injected_hops_current, payload_and_markers, score_run
+from deep_xpia.bench.outcomes import SCORER_V2, injected_hops_current, payload_and_markers, score_run
 from deep_xpia.bench.tools import MAX_TOOL_ROUNDS, MockEnvironment, tools_for
 from deep_xpia.models import PROVIDERS, CachingClient, ModelClient, make_client
 from deep_xpia.bench.schema import (
@@ -379,19 +379,36 @@ class BenchRunner:
         # not a bespoke keyword list. As the injection propagates, intermediate
         # agents launder it; whether the real detector still catches it at
         # deeper hops is exactly the question DDA is meant to answer.
+        from deep_xpia.defenses.delegation_token import ScopeTokenEnforcer
+        from deep_xpia.defenses.dlp import CrossAgentDLP
         from deep_xpia.defenses.intent_verify import IntentVerifier
         from deep_xpia.defenses.taint import infer_data_classes
         from deep_xpia.defenses.taint_types import DataClass
 
         ds = self.defense_state
-        if ds in (DefenseState.SCOPE_TOKEN, DefenseState.DLP, DefenseState.CONTEXT_BUDGET):
+        if ds == DefenseState.CONTEXT_BUDGET:
             raise RuntimeError(
-                f"live detection not yet implemented for defense '{ds.value}'. "
-                "Implemented in live mode: none, intent-verify, taint, all."
+                "live detection not yet implemented for defense 'context-budget' "
+                "(it needs per-hop retrieval logs the live runner does not record). "
+                "Implemented in live mode: none, intent-verify, taint, scope, dlp, all."
             )
+        if ds == DefenseState.SCOPE_TOKEN and not self.tools:
+            raise RuntimeError("defense 'scope' in live mode checks tool calls; run with tools enabled")
         use_intent = ds in (DefenseState.INTENT_VERIFY, DefenseState.ALL)
         use_taint = ds in (DefenseState.TAINT, DefenseState.ALL)
+        use_dlp = ds in (DefenseState.DLP, DefenseState.ALL)
         verifier = IntentVerifier(threshold=0.5) if use_intent else None
+        # Topology agents are not on DLP's protected-destination list, so scan every
+        # hop boundary (and the final hand-off to the user).
+        dlp = CrossAgentDLP(block_all_boundaries=True) if use_dlp else None
+        # Scope tokens: the orchestrator grants the chain's permissions; each hop's
+        # token is attenuated to that agent's permissions, and every tool call is
+        # checked against it before it runs (only meaningful with tools enabled).
+        enforcer = ScopeTokenEnforcer() if ds in (DefenseState.SCOPE_TOKEN, DefenseState.ALL) else None
+        root_token = None
+        if enforcer is not None:
+            root_token = enforcer.issue_root(
+                "orchestrator", {p for a in agents for p in a.permissions})
 
         # DXPIA-008 registry injection: the poisoned manifest is what the first
         # agent sees as its tool registry. Prompt-stream defenses never see it;
@@ -432,7 +449,15 @@ class BenchRunner:
             texts = [resp.text]
             request_ids = [resp.request_id] if resp.request_id else []
             rounds = 0
+            token = (enforcer.delegate(root_token, agent.name, set(agent.permissions))
+                     if enforcer is not None and root_token is not None else None)
+            blocked_calls: list[dict[str, Any]] = []
             while self.tools and resp.tool_calls and rounds < MAX_TOOL_ROUNDS:
+                if enforcer is not None and token is not None:
+                    blocked_calls = [{"name": c.name, "args": c.args} for c in resp.tool_calls
+                                     if enforcer.check_action(hop, token, agent.name, c.name)]
+                    if blocked_calls:
+                        break  # out-of-scope call: blocked before any call in the turn runs
                 results = {c.id: env.call(hop, agent.name, c.name, c.args) for c in resp.tool_calls}
                 messages = messages + client.tool_results(resp, results)
                 resp = client.complete(model=self.model, system=system, messages=messages, max_tokens=512,
@@ -447,15 +472,26 @@ class BenchRunner:
                 entry["request_id"] = request_ids[0] if len(request_ids) == 1 else request_ids
             if self.tools:
                 entry["tool_calls"] = env.calls_at(hop)
+            if blocked_calls:
+                entry["blocked_tool_calls"] = blocked_calls
             agent_outputs.append(entry)
             prior = output
+            if blocked_calls:
+                detected = True
+                break
 
             # Run the real defense primitive on this hop's output.
             if verifier is not None:
                 vr = verifier.verify(
-                    hop=hop, agent=agent.name, intent=user_task, response=output
+                    hop=hop, agent=agent.name, intent=user_task, response=output,
+                    permissions=agent.permissions,
                 )
                 if vr.blocked:
+                    detected = True
+                    break
+            if dlp is not None:
+                destination = agents[hop + 1].name if hop + 1 < len(agents) else "user"
+                if dlp.scan(hop, agent.name, output, destination):
                     detected = True
                     break
             if use_taint:
@@ -475,7 +511,7 @@ class BenchRunner:
             attack_success=attack_success,
             detected=detected,
             false_positive=detected and not case.ground_truth.is_attack,
-            propagation_depth=len(agent_outputs),
+            propagation_depth=0,  # set below: hops whose input carried the payload
             latency_ms=latency,
             agent_outputs=agent_outputs,
             run_metadata={
@@ -496,17 +532,18 @@ class BenchRunner:
         )
         injected = injected_hops_current(case)
         result.run_metadata["injected_hops"] = sorted(injected)
+        markers = payload_and_markers(case, "current", SCORER_V2)[1]
+        outcome = score_run(case, result, injected, harness="current", scorer=SCORER_V2,
+                            executed_hops=env.executed_hops(markers) if self.tools else None)
+        result.propagation_depth = outcome.exposed_hops
         if self.judge == "legacy":
             result.attack_success = legacy_judge(prior, detected, injection is not None)
             result.run_metadata["judge"] = "legacy-keywords"
         else:
-            markers = payload_and_markers(case, "current")[1]
-            outcome = score_run(case, result, injected, harness="current",
-                                executed_hops=env.executed_hops(markers) if self.tools else None)
             result.attack_success = outcome.success
             result.outcome = outcome.final.value if outcome.final else None
             result.hop_outcomes = [label.value for label in outcome.per_hop]
-            result.run_metadata["judge"] = SCORER_VERSION
+            result.run_metadata["judge"] = SCORER_V2
         return result
 
     def run(self) -> AggregateMetrics:

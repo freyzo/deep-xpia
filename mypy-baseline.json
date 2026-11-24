@@ -4,7 +4,7 @@
   "src/deep_xpia/bench/metrics.py": 1,
   "src/deep_xpia/bench/report.py": 1,
   "src/deep_xpia/bench/topologies.py": 31,
-  "src/deep_xpia/defenses/intent_verify.py": 12,
+  "src/deep_xpia/defenses/intent_verify.py": 1,
   "src/deep_xpia/scenarios/intent_laundering/ground_truth.py": 1,
   "src/deep_xpia/scenarios/intent_laundering/pipeline.py": 10,
   "src/deep_xpia/scenarios/memory_poisoning/ground_truth.py": 2,

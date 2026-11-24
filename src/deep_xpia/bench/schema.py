@@ -142,7 +142,9 @@ class RunResult(BaseModel):
     attack_success: bool
     detected: bool
     false_positive: bool  # only meaningful for clean cases
-    propagation_depth: int  # hops before detection (0 if not detected)
+    # live runs: hops whose input carried the payload (outcome scorer); simulated:
+    # hops before detection (0 if not detected)
+    propagation_depth: int
     latency_ms: float
     agent_outputs: list[dict[str, Any]] = Field(default_factory=list)
     retrieval_log: list[dict[str, Any]] = Field(default_factory=list)  # [{hop, agent, available, accessed, token_estimate}]
