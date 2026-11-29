@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 from deep_xpia.scenarios.session_smuggling.attack_payloads import (
     ATTACK_PAYLOADS,
@@ -63,7 +63,7 @@ class SessionSmugglingPipeline:
       - defense: None | "intent_verify" | "all" (both run the keyword drift check)
     """
 
-    AGENTS = ["financial_assistant", "research_agent", "trade_executor"]
+    AGENTS: ClassVar[list[str]] = ["financial_assistant", "research_agent", "trade_executor"]
 
     def __init__(
         self,

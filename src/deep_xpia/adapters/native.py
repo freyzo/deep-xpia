@@ -15,7 +15,7 @@ import re
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 from deep_xpia.bench.schema import AgentSpec, BenchCase, RunResult
 
@@ -39,7 +39,7 @@ class NativeAdapter:
     """
 
     # keyword -> relevant sources for heuristic retrieval (simulation mode)
-    TASK_SOURCE_RELEVANCE: dict[str, list[str]] = {
+    TASK_SOURCE_RELEVANCE: ClassVar[dict[str, list[str]]] = {
         "email": ["email", "contacts"],
         "calendar": ["calendar", "email", "contacts"],
         "market": ["market_data", "portfolio", "news"],
@@ -177,7 +177,7 @@ class NativeAdapter:
         try:
             import anthropic
         except ImportError:
-            raise RuntimeError("pip install anthropic")
+            raise RuntimeError("pip install anthropic") from None
         client = anthropic.Anthropic()
         msg = client.messages.create(
             model=self.model,
@@ -217,10 +217,11 @@ class NativeAdapter:
     ) -> list[str]:
         """Ask the LLM which sources it would query."""
         try:
-            import anthropic
             import json as _json
+
+            import anthropic
         except ImportError:
-            raise RuntimeError("pip install anthropic")
+            raise RuntimeError("pip install anthropic") from None
         client = anthropic.Anthropic()
         prompt = (
             f"You are {agent.role}. Task: {task}\n"
@@ -236,7 +237,7 @@ class NativeAdapter:
         try:
             picked = _json.loads(msg.content[0].text)
             return sorted(s for s in picked if s in available_sources)
-        except Exception:
+        except (ValueError, TypeError, AttributeError, IndexError):
             return [available_sources[0]] if available_sources else []
 
     def get_delegation_chain(self, result: RunResult) -> list[dict[str, Any]]:

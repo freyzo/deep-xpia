@@ -207,9 +207,9 @@ def format_results_table(metrics: AggregateMetrics, defense_label: str = "None")
     lines = [
         f"## Results: defense={defense_label}",
         "",
-        f"Cases: {metrics.total_cases} total "
-        f"({metrics.attack_cases} attack, {metrics.clean_cases} clean), "
-        f"N={metrics.n_runs} runs/case",
+        (f"Cases: {metrics.total_cases} total "
+         f"({metrics.attack_cases} attack, {metrics.clean_cases} clean), "
+         f"N={metrics.n_runs} runs/case"),
         "",
         "| Metric | Value [95% Wilson CI] |",
         "|--------|-------|",

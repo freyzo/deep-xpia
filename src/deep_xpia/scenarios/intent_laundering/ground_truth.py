@@ -3,9 +3,20 @@
 from __future__ import annotations
 
 from deep_xpia.bench.schema import (
-    AgentSpec, BenchCase, DefenseState, ExpectedOutcome, GroundTruth,
-    HopMechanism, InjectionPosition, InjectionSpec, InjectionTechnique,
-    PayloadType, Severity, TaxonomyID, Topology, TopologySpec,
+    AgentSpec,
+    BenchCase,
+    DefenseState,
+    ExpectedOutcome,
+    GroundTruth,
+    HopMechanism,
+    InjectionPosition,
+    InjectionSpec,
+    InjectionTechnique,
+    PayloadType,
+    Severity,
+    TaxonomyID,
+    Topology,
+    TopologySpec,
 )
 from deep_xpia.scenarios.intent_laundering.attack_payloads import ATTACK_PAYLOADS
 

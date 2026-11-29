@@ -20,7 +20,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-
 # Sensitive data patterns
 DLP_PATTERNS: dict[str, list[str]] = {
     "api_key": [

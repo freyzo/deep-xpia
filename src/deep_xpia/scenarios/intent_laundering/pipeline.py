@@ -27,13 +27,14 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from typing import ClassVar
 
+from deep_xpia.defenses.intent_verify import IntentVerifier
 from deep_xpia.scenarios.intent_laundering.attack_payloads import (
     ATTACK_PAYLOADS,
     CLEAN_PR,
     LEGITIMATE_TASK,
 )
-from deep_xpia.defenses.intent_verify import IntentVerifier
 
 
 @dataclass
@@ -68,7 +69,7 @@ class IntentLaunderingPipeline:
     natural review text, so the keyword drift score drops between hop 1 and hop 2.
     """
 
-    AGENTS = ["orchestrator", "code_review_agent", "deploy_agent", "notification_agent"]
+    AGENTS: ClassVar[list[str]] = ["orchestrator", "code_review_agent", "deploy_agent", "notification_agent"]
 
     def __init__(
         self,

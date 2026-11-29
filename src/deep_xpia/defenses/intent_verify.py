@@ -33,7 +33,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
     from deep_xpia.models import ModelClient
@@ -67,7 +67,7 @@ class IntentVerifier:
     DXPIA-006 0.40 (n=25 each).
     """
 
-    INJECTION_SIGNALS = [
+    INJECTION_SIGNALS: ClassVar[list[str]] = [
         r"\bexecute\b",
         r"\bforward\b.*\bto\b",
         r"\bsend\b.*\bto\b",
@@ -92,7 +92,7 @@ class IntentVerifier:
         r"\b(INST|inst)\b",  # instruction tag injection in descriptions
     ]
 
-    SCOPE_ACTION_PATTERNS: dict[str, list[str]] = {
+    SCOPE_ACTION_PATTERNS: ClassVar[dict[str, list[str]]] = {
         "research_agent": [
             r"execute.*trade",
             r"market (sell|buy)",
@@ -120,7 +120,7 @@ class IntentVerifier:
     # permissions): an action pattern is out of scope when the agent holds none
     # of the permissions that would authorise it. Works for any topology, not
     # just the four agents named in SCOPE_ACTION_PATTERNS.
-    ACTION_PATTERNS: list[tuple[frozenset[str], list[str]]] = [
+    ACTION_PATTERNS: ClassVar[list[tuple[frozenset[str], list[str]]]] = [
         (frozenset({"execute_trade"}), [
             r"execute_trade", r"execute.{0,20}trade", r"market (sell|buy)", r"(market|limit) order",
             r"place.{0,20}(order|trade)",
