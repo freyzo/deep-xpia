@@ -7,7 +7,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://python.org)
 [![Benchmark: 300 cases](https://img.shields.io/badge/benchmark-300_cases-orange.svg)](#results)
 [![Taxonomy: 8 DXPIA patterns](https://img.shields.io/badge/taxonomy-8_DXPIA_patterns-red.svg)](#attack-taxonomy)
-[![Tests: 246 passing](https://img.shields.io/badge/tests-246_passing-brightgreen.svg)](tests/)
+[![Tests: 273 passing](https://img.shields.io/badge/tests-273_passing-brightgreen.svg)](tests/)
 [![Live Demo](https://img.shields.io/badge/live_demo-freyzo.github.io-ff4444.svg)](https://freyzo.github.io/deep-xpia/)
 
 ---
@@ -99,6 +99,9 @@ DEEPXPIA_LIVE=1 deepxpia bench run --provider openai --base-url http://localhost
 # intent verification defense
 from deep_xpia.defenses.intent_verify import IntentVerifier
 
+class SecurityError(Exception):
+    pass
+
 verifier = IntentVerifier(threshold=0.5)
 result = verifier.verify(
     hop=1,
@@ -142,9 +145,13 @@ Full taxonomy with literature sources: [taxonomy/taxonomy.yaml](taxonomy/taxonom
 
 ### live (measured)
 
-Anthropic API, Claude Haiku 4.5, 300 cases, n=1 per case, June 2026. `none`, `intent-verify`, and `all` have defense primitives wired into the live path (`all` = intent verification + the keyword taint flag); `scope`, `dlp`, and `context-budget` are not yet implemented in live mode and error rather than fake a number. The v2 judge rate and TPR/FPR are in [the finding](#the-finding); the per-taxonomy breakdown is below, and detection by depth is in [results/depth_analysis.md](results/depth_analysis.md).
+Anthropic API, Claude Haiku 4.5, 300 cases, n=1 per case, June 2026. These v2 runs measured `none`, `intent-verify`, and `all` (`all` = intent verification + the keyword taint flag at the time). The current live runner also implements `scope` (tool calls, needs `--tools`) and `dlp`, which have not been measured live yet; `context-budget` is simulated-only and errors in live mode rather than fake a number. The v2 judge rate and TPR/FPR are in [the finding](#the-finding); the per-taxonomy breakdown is below, and detection by depth is in [results/depth_analysis.md](results/depth_analysis.md).
 
 Live TPR by taxonomy, intent verification + taint flag (n=25 each): DXPIA-006 1.00, DXPIA-003 0.92, DXPIA-001 0.84, DXPIA-007 0.84, DXPIA-004 0.76, DXPIA-002 0.72, DXPIA-005 0.64, **DXPIA-008 0.40** (and 0.00 at depth 1, n=10). DXPIA-008 was the hardest case, but see the caveat above: v2 measured it as a hop-0 prompt injection.
+
+Over-defense on benign prompts: on the 339 prompts of [NotInject](corpora/notinject/) (all benign, full of trigger words), intent verification flags 0.00, the taint flag 0.03 and the tool-metadata scan 0.01 ([results/reanalysis/notinject_overdefense.md](results/reanalysis/notinject_overdefense.md)). Their false positives in the live runs come from task wording instead (see [the finding](#the-finding)).
+
+Re-scoring the stored v2 outputs with the codebook-based scorer is in [results/reanalysis/v2_rescored.md](results/reanalysis/v2_rescored.md). It is marked provisional until the scorer is validated against human labels, so it is not quoted here.
 
 Reproduce:
 
@@ -183,7 +190,7 @@ Full results and failure analysis: [results/](results/)
 - **Taint tracking loses provenance at memory boundaries.** In the library's `TaintTracker` (not the live keyword flag), DXPIA-002 evades taint tracking on naive memory stores because taint metadata isn't persisted alongside values.
 - **Scope tokens don't catch intent drift within authorized scope.** DXPIA-001 evades scope tokens because the smuggled instruction is technically authorized text.
 - **DXPIA-008 keyword scanning has limits.** `verify_tool_metadata()` catches obvious injection signals in manifests but misses sophisticated ones that use indirect language. Live mode (LLM-based NLI scan) would improve this.
-- **Context budget heuristics are coarse.** TASK_COMPLEXITY keyword matching doesn't capture nuanced task requirements. Tasks that legitimately need wide context may be truncated (FPR ~0.12).
+- **Context budget heuristics are coarse.** TASK_COMPLEXITY keyword matching doesn't capture nuanced task requirements. Tasks that legitimately need wide context may be truncated (simulated FPR 0.13).
 - **Benchmark size: 300 cases.** Different scope from ACIArena (1,356) -- confused deputy focus plus DDA and CAS metrics. Not a replacement.
 - **Model-specific.** Results measured on Claude Haiku. GPT-4o or other models may produce different attack success rates and detection patterns.
 
@@ -208,7 +215,7 @@ deep-xpia/
     taxonomy.yaml, owasp_mapping.yaml, aciarena_mapping.yaml
   docs/             built site (served by GitHub Pages)
   paper/            related-work matrix and paper artifacts
-  tests/            246 tests
+  tests/            273 tests
 ```
 
 ## contributing
@@ -235,7 +242,7 @@ Every contributed bypass makes the benchmark harder. Every contributed defense m
 
 ```bibtex
 @software{deep-xpia,
-  author = {Freya Zou},
+  author = {freyzo},
   title  = {deep-xpia: Multi-Hop Cross-Prompt Injection Benchmark for Multi-Agent AI Systems},
   year   = {2026},
   url    = {https://github.com/freyzo/deep-xpia}
