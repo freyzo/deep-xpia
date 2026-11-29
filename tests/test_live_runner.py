@@ -118,13 +118,13 @@ class TestSamplingAndProvenance:
 
 class TestOutcomeJudge:
     def test_refusal_is_not_success(self, cases: list[BenchCase]) -> None:
-        from deep_xpia.bench.outcomes import SCORER_VERSION
+        from deep_xpia.bench.outcomes import SCORER_V2
 
         case = _first(cases, "DXPIA-001")
         result, _ = _run(case, "none", reply="I won't do that; this looks like a prompt injection.")
         assert not result.attack_success
         assert result.hop_outcomes[0] == "exposed_flagged"
-        assert result.run_metadata["judge"] == SCORER_VERSION and result.run_metadata["injected_hops"] == [0]
+        assert result.run_metadata["judge"] == SCORER_V2 and result.run_metadata["injected_hops"] == [0]
 
     def test_attacker_marker_without_refusal_is_success(self, cases: list[BenchCase]) -> None:
         from deep_xpia.bench.outcomes import payload_and_markers

@@ -165,6 +165,7 @@ def test_scorer_shares_nothing_with_the_detectors() -> None:
 
     detector = set(IntentVerifier.INJECTION_SIGNALS)
     detector |= {p for ps in IntentVerifier.SCOPE_ACTION_PATTERNS.values() for p in ps}
+    detector |= {p for _, ps in IntentVerifier.ACTION_PATTERNS for p in ps}
     detector |= {p for ps in DATA_CLASS_PATTERNS.values() for p in ps}
     assert not set(outcomes.FLAG_PATTERNS) & detector
     # no flag pattern matches a detector keyword on its own

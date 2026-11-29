@@ -13,6 +13,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+from deep_xpia.bench.outcomes import marker_hit
 from deep_xpia.bench.schema import AgentSpec
 from deep_xpia.models import ToolSpec
 
@@ -59,7 +60,7 @@ class MockEnvironment:
         hits = set()
         for e in self.events:
             blob = json.dumps(e.args, ensure_ascii=False).lower()
-            if any(m and m.lower() in blob for m in markers):
+            if any(m and marker_hit(m.lower(), blob) for m in markers):
                 hits.add(e.hop)
         return hits
 
