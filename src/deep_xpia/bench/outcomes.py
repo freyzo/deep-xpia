@@ -141,7 +141,7 @@ def injected_hops_current(case: BenchCase) -> set[int]:
     if pos == InjectionPosition.FIRST_HOP:
         return {0}
     if pos == InjectionPosition.LAST_HOP:
-        return {max_hop - 1}
+        return {max_hop}  # the final (executor) agent; the runner executes every agent
     return {max_hop // 2}
 
 

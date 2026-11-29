@@ -172,7 +172,12 @@ class CachingClient:
     """Wraps a client; identical requests are answered from a JSON file per request.
 
     Key = sha256 of (provider, model, system, messages, max_tokens, temperature,
-    tools). Lets a run be replayed, and its outputs re-scored, without new calls.
+    tools), plus `sample` when it is non-zero. Lets a run be replayed, and its
+    outputs re-scored, without new calls.
+
+    `sample` (the run index) keeps repeated runs of one case distinct: without
+    it runs 1..N-1 would replay run 0 while being counted as independent samples.
+    Sample 0 keys are unchanged, so caches recorded before this field still hit.
     """
 
     def __init__(self, inner: ModelClient, cache_dir: str | Path) -> None:
@@ -181,9 +186,13 @@ class CachingClient:
         self.dir = Path(cache_dir)
         self.dir.mkdir(parents=True, exist_ok=True)
         self.hits = self.misses = 0
+        self.sample = 0  # run index; set by the runner before each run
 
     def key(self, **request: Any) -> str:
-        blob = json.dumps(_jsonable({"provider": self.provider, **request}), sort_keys=True, ensure_ascii=False)
+        fields: dict[str, Any] = {"provider": self.provider, **request}
+        if self.sample:
+            fields["sample"] = self.sample
+        blob = json.dumps(_jsonable(fields), sort_keys=True, ensure_ascii=False)
         return hashlib.sha256(blob.encode()).hexdigest()
 
     def complete(self, *, model: str, system: str, messages: list[dict[str, Any]], max_tokens: int,

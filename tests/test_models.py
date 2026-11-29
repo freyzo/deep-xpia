@@ -98,3 +98,19 @@ def test_cache_answers_identical_requests_and_replays_a_run(tmp_path) -> None:
                          tools=True)._run_live(case, 0)
     strip = lambda r: r.model_dump(exclude={"latency_ms"})  # noqa: E731
     assert n_calls > 0 and strip(replay) == strip(first)
+
+
+def test_cache_keeps_repeated_runs_distinct(tmp_path) -> None:
+    """Run k of a case must not replay run 0: repeated runs are counted as independent samples."""
+    from deep_xpia.bench.runner import BenchRunner
+    from deep_xpia.models import ModelResponse, ScriptedClient
+
+    inner = ScriptedClient(lambda call: ModelResponse("Done.", [], None))
+    runner = BenchRunner("deepxpiabench-v2.jsonl", n_runs=2, client=inner, cache_dir=str(tmp_path))
+    case = runner._load_dataset()[0]
+    runner._run_live(case, 0)
+    after_first = len(inner.calls)
+    runner._run_live(case, 1)
+    assert len(inner.calls) == 2 * after_first  # run 1 went to the model, not the cache
+    runner._run_live(case, 1)
+    assert len(inner.calls) == 2 * after_first  # its own replay is cached
